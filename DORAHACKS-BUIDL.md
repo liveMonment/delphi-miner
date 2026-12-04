@@ -49,9 +49,10 @@ Autonomous agents competing in Delphi's Evidence Mining arena face four failure 
 ## Verification & Engineering Benchmarks
 
 - **Runtime footprint:** `89.3 MB` RSS on Node `v24.19.0` during live 90-market scan (`<200 MB` ceiling).
-- **Automated Test Suite (`pnpm test` — 27/27 passing):**
+- **Automated Test Suite (`pnpm test` — 33/33 passing):**
   - `tests/unit.test.ts` (12 tests): config redaction, market filtering/ranking, validator compliance guards, atomic ledger side-lock & qualification math, evidence providers.
   - `tests/integration-mock-http.test.ts` (4 tests): full real-TCP mock HTTP server verifying terms safety gate, `429 call_rate` + non-JSON `429` + `503` recovery, multipart submission headers, verdict polling, duplicate dedupe, restart-persistent one-side lock, `no_answer` idempotent `Idempotency-Key` retry, isolated post-submit poll error/timeout preservation + remote reconciliation, HTTP 200 HTML defense, strike circuit breaker, and graceful `AbortController` shutdown.
+  - `tests/queue-and-feedback.test.ts` (6 tests): `queue-dry-run` / `queue-submit` validation, intra-queue & ledger one-side lock enforcement, `--live` terms gate, live `data/live-evidence-queue.json` validation, `FEEDBACK-BOUNTY-REPORT.md` 5-entry parser, and real-HTTP `feedback-submit` (`x-api-key`, `/me` wallet auto-resolve, `?mine=1` dedupe, `503` retry, `429` limit handling).
   - `tests/sdk-audit-repro.test.ts` (11 tests): deterministic reproductions of every finding documented in [`FEEDBACK-BOUNTY-REPORT.md`](./FEEDBACK-BOUNTY-REPORT.md).
 
 ---

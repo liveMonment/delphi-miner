@@ -50,7 +50,7 @@ Verified live via unauthenticated `GET https://competition.delphi.fyi/markets.js
 # 1. Install dependencies
 pnpm install
 
-# 2. Typecheck, compile, and run all 32 unit + mock-HTTP + queue/feedback + SDK audit repro tests
+# 2. Typecheck, compile, and run all 33 unit + mock-HTTP + queue/feedback + SDK audit repro tests
 pnpm run typecheck
 pnpm run build
 pnpm test

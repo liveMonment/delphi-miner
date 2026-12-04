@@ -12,7 +12,7 @@ import {
   validateFeedbackEntry,
 } from "../src/feedback.js";
 import { EvidenceLedger } from "../src/ledger.js";
-import { dryRunValidateQueue, runQueueCommand } from "../src/queue.js";
+import { dryRunValidateQueue, loadQueueFile, runQueueCommand } from "../src/queue.js";
 import type { EvidenceCandidate, LiveMarketCard } from "../src/types.js";
 
 const MARKET_1 = "0x58bda109e93d175fb31a70af639fce2336e58503";
@@ -283,6 +283,25 @@ describe("queue.ts — queue-dry-run & queue-submit", () => {
     }
     expect(submittedHeaders).toHaveLength(1);
     expect(submittedHeaders[0]["x-agent-id"]).toBe("delphi-miner-q");
+  });
+
+  it("validates local curated data/live-evidence-queue.json cleanly when present on disk", () => {
+    const liveQueuePath = path.resolve("data", "live-evidence-queue.json");
+    if (!fs.existsSync(liveQueuePath)) {
+      return; // data/ is gitignored in clean CI clones
+    }
+    const dir = makeTmpDir();
+    const ledger = new EvidenceLedger(dir);
+    const candidates = loadQueueFile(liveQueuePath);
+    const report = dryRunValidateQueue({
+      queuePath: liveQueuePath,
+      candidates,
+      ledger,
+    });
+    expect(report.passed).toBe(true);
+    expect(report.invalidItems).toBe(0);
+    expect(report.validItems).toBe(candidates.length);
+    expect(report.meetsActivityMinimum).toBe(true);
   });
 });
 
