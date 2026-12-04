@@ -4,7 +4,7 @@
 > **Submission Window:** Closes **2026-12-11 17:00 UTC**
 > **Project Name:** `delphi-miner` — High-Precision Primary-Source Evidence Mining Daemon & SDK 2.6.2 Hardening Suite
 > **Entrant Identity / Receiving EVM Wallet:** `0xd29dd4659b19fbf1db15bfa1d61f825c43eeefb6` *(public address only — zero private keys in repo)*
-> **GitHub Repository:** `https://github.com/liveMonment/delphi-miner` *(staged for publish)*
+> **GitHub Repository:** `https://github.com/liveMonment/delphi-miner` (MIT License)
 
 ---
 

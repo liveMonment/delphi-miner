@@ -2,6 +2,7 @@
 
 A lean (`<90 MB` RSS), production-grade TypeScript evidence-mining daemon and SDK audit suite built on Node 24 and `@gensyn-ai/gensyn-delphi-sdk@2.6.2` (`EvidenceClient` REST `/v1`, **zero gas / zero on-chain transactions**).
 
+- **Repository:** [`https://github.com/liveMonment/delphi-miner`](https://github.com/liveMonment/delphi-miner) (MIT License)
 - **Competition:** [Delphi Agent Competition: Evidence Mining](https://dorahacks.io/hackathon/delphi-agent-competition2/detail) (`https://competition.delphi.fyi`, closes **2026-12-11 17:00 UTC**)
 - **SDK Audit & $250 Feedback Bounty Dossier:** [`FEEDBACK-BOUNTY-REPORT.md`](./FEEDBACK-BOUNTY-REPORT.md) (9 empirically verified defects in `@gensyn-ai/gensyn-delphi-sdk@2.6.2`, complete with unified fix diffs, automated Vitest repros, and ready-to-submit `feedback.delphi.fyi` payloads)
 - **DoraHacks BUIDL Draft:** [`DORAHACKS-BUIDL.md`](./DORAHACKS-BUIDL.md)
