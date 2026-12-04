@@ -27,6 +27,8 @@ export interface QueueItemValidationResult {
   valid: boolean;
   formattedNote?: string;
   links?: string[];
+  attachmentCount?: number;
+  attachmentNames?: string[];
   contentHash?: string;
   warnings: string[];
   errors: string[];
@@ -228,6 +230,10 @@ export function dryRunValidateQueue(opts: {
       valid,
       formattedNote: validated?.formattedNote,
       links: validated?.links,
+      attachmentCount: validated ? validated.files.length : undefined,
+      attachmentNames: validated
+        ? validated.files.map((f) => ("name" in f && typeof f.name === "string" ? f.name : "blob"))
+        : undefined,
       contentHash: validated?.contentHash,
       warnings,
       errors,

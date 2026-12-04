@@ -8,3 +8,4 @@ export * from "./providers.js";
 export * from "./daemon.js";
 export * from "./queue.js";
 export * from "./feedback.js";
+export * from "./sniper.js";

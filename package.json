@@ -13,6 +13,7 @@
     "start": "node dist/cli.js",
     "dev": "tsx src/cli.ts",
     "scan": "tsx src/cli.ts scan",
+    "sniper": "tsx src/cli.ts sniper",
     "queue:dry-run": "tsx src/cli.ts queue-dry-run",
     "queue:submit": "tsx src/cli.ts queue-submit",
     "feedback:submit": "tsx src/cli.ts feedback-submit",

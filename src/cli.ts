@@ -21,6 +21,7 @@ import {
 } from "./providers.js";
 import { resolveDefaultQueuePath, runQueueCommand } from "./queue.js";
 import { ResilientEvidenceClient } from "./resilient-client.js";
+import { MarketWaveSniper } from "./sniper.js";
 
 function usage(): string {
   return [
@@ -28,6 +29,7 @@ function usage(): string {
     "",
     "Commands:",
     "  scan [--limit 20]                         Read-only public scan of live competition /markets.json (no API key needed)",
+    "  sniper [--floor 18.5]                     Detect newly dropped Wave markets & untouched high-pot targets (persists data/seen-markets.json)",
     "  queue-dry-run [--file <path>] [--offline] Validate curated queue through validator + one-side lock + live /markets.json",
     "  queue-submit [--file <path>] [--live]     Submit validated queue (defaults to dry-run; --live requires DELPHI_TERMS_APPROVED=true)",
     "  feedback-submit [--report <path>] [--live] [--wallet 0x...]  Validate/submit audited SDK feedback entries to feedback.delphi.fyi (dry-run default)",
@@ -90,6 +92,21 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
         2,
       ),
     );
+    return;
+  }
+
+  if (cmd === "sniper") {
+    const floorFlag = getFlagValue(argv, "--floor");
+    const untouchedPotFloorUsdc = floorFlag ? Number(floorFlag) : 18.5;
+    const sniper = new MarketWaveSniper(cfg.dataDir);
+    const report = await sniper.scanLive(cfg.siteUrl, {
+      minYesOdds: cfg.minYesOdds,
+      maxYesOdds: cfg.maxYesOdds,
+      minCutoffBufferMs: cfg.minCutoffBufferMs,
+      untouchedPotFloorUsdc: Number.isFinite(untouchedPotFloorUsdc) ? untouchedPotFloorUsdc : 18.5,
+    });
+    const mem = getMemorySnapshotMb();
+    console.log(JSON.stringify({ ...report, rssMb: mem.rssMb }, null, 2));
     return;
   }
 

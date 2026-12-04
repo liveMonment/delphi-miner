@@ -130,6 +130,12 @@ export interface LiveMarketCard {
 
 export type EvidenceSide = "YES" | "NO";
 
+export interface InlineTextAttachment {
+  filename: string;
+  contentType: "text/csv" | "text/plain";
+  content: string;
+}
+
 export interface EvidenceCandidate {
   marketAddress: string;
   /** Direction this evidence supports; enforced strictly 1-side-per-market by ledger. */
@@ -140,8 +146,10 @@ export interface EvidenceCandidate {
   fact: string;
   /** Authoritative primary-source HTTPS URLs (no prediction markets/bookmakers). */
   sourceUrls: string[];
-  /** Optional attachments (must fit total <= 3 items: note + links + files). */
+  /** Optional raw Blob attachments (must fit total <= 3 items: note + links + files). */
   files?: Blob[];
+  /** Optional JSON-serializable CSV/TXT attachments converted to multipart `File` parts. */
+  attachments?: InlineTextAttachment[];
   /** Optional explanation of why the primary source is authoritative. */
   sourceLabel?: string;
 }

@@ -113,12 +113,17 @@ export function validatePrimarySourceUrl(rawUrl: string): string {
   return parsed.toString();
 }
 
-export function computeEvidenceHash(marketAddress: string, formattedNote: string, links: string[]): string {
+export function computeEvidenceHash(
+  marketAddress: string,
+  formattedNote: string,
+  links: string[],
+  attachmentSpecs: string[] = [],
+): string {
   const normalizedNote = formattedNote.toLowerCase().replace(/\s+/g, " ").trim();
   const normalizedLinks = [...links].map((l) => l.trim().toLowerCase()).sort();
-  return createHash("sha256")
-    .update(`${marketAddress.toLowerCase()}|${normalizedNote}|${normalizedLinks.join("|")}`)
-    .digest("hex");
+  const base = `${marketAddress.toLowerCase()}|${normalizedNote}|${normalizedLinks.join("|")}`;
+  const full = attachmentSpecs.length > 0 ? `${base}|${[...attachmentSpecs].sort().join("|")}` : base;
+  return createHash("sha256").update(full).digest("hex");
 }
 
 /**
@@ -192,7 +197,50 @@ export function validateEvidenceCandidate(
   }
 
   const links = [...new Set(candidate.sourceUrls.map(validatePrimarySourceUrl))];
-  const files = candidate.files ?? [];
+  const files: Blob[] = [...(candidate.files ?? [])];
+  const attachmentHashParts: string[] = [];
+
+  if (Array.isArray(candidate.attachments)) {
+    for (const att of candidate.attachments) {
+      if (!att || typeof att.filename !== "string" || !att.filename.trim()) {
+        throw new EvidenceValidationError("attachments", "Attachment must have a non-empty filename");
+      }
+      const cleanFilename = att.filename.trim();
+      if (/[/\\]|\.\./.test(cleanFilename) || cleanFilename.length > 120) {
+        throw new EvidenceValidationError(
+          "attachments",
+          `Attachment filename "${cleanFilename}" must be a plain basename (no path separators, <=120 chars)`,
+        );
+      }
+      if (att.contentType !== "text/csv" && att.contentType !== "text/plain") {
+        throw new EvidenceValidationError(
+          "attachments",
+          `Unsupported inline attachment contentType "${String(att.contentType)}" (expected text/csv or text/plain)`,
+        );
+      }
+      if (typeof att.content !== "string" || att.content.trim().length === 0) {
+        throw new EvidenceValidationError("attachments", `Attachment "${cleanFilename}" content cannot be empty`);
+      }
+      for (const rx of MANIPULATION_PATTERNS) {
+        if (rx.test(att.content)) {
+          throw new EvidenceValidationError(
+            "attachments",
+            `Attachment "${cleanFilename}" triggered anti-manipulation guard`,
+          );
+        }
+      }
+      for (const rx of SECRET_LEAK_PATTERNS) {
+        if (rx.test(att.content)) {
+          throw new EvidenceValidationError(
+            "attachments",
+            `Attachment "${cleanFilename}" appears to contain a secret or email address`,
+          );
+        }
+      }
+      files.push(new File([att.content], cleanFilename, { type: att.contentType }));
+      attachmentHashParts.push(`${cleanFilename.toLowerCase()}:${att.contentType}:${att.content.trim()}`);
+    }
+  }
 
   const totalItems = 1 + links.length + files.length; // note (1) + links + files
   if (totalItems > MAX_BUNDLE_ITEMS) {
@@ -207,8 +255,8 @@ export function validateEvidenceCandidate(
     throw new EvidenceValidationError("files", `Total file size ${totalFileBytes} bytes exceeds 10 MB API limit`);
   }
 
-  if (formattedNote.length > 1500) {
-    warnings.push("Note is over 1,500 chars; Delphi reads the beginning of long documents first — keep key numbers upfront.");
+  if (formattedNote.length > 4000) {
+    warnings.push("Note is over 4,000 chars; Delphi reads the beginning of long documents first — keep key numbers upfront.");
   }
 
   return {
@@ -218,7 +266,7 @@ export function validateEvidenceCandidate(
     formattedNote,
     links,
     files,
-    contentHash: computeEvidenceHash(marketAddress, formattedNote, links),
+    contentHash: computeEvidenceHash(marketAddress, formattedNote, links, attachmentHashParts),
     warnings,
   };
 }

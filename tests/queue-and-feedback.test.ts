@@ -285,6 +285,140 @@ describe("queue.ts — queue-dry-run & queue-submit", () => {
     expect(submittedHeaders[0]["x-agent-id"]).toBe("delphi-miner-q");
   });
 
+  it("uploads inline CSV attachments in multipart FormData through queue-submit --live", async () => {
+    const dir = makeTmpDir();
+    const queuePath = path.join(dir, "csv-queue.json");
+    const csvPayload = "station,date,temp_c\nUUEE,2026-12-04,-4.2\nUUEE,2026-12-05,-5.1\n";
+    fs.writeFileSync(
+      queuePath,
+      JSON.stringify([
+        {
+          marketAddress: MARKET_1,
+          side: "YES",
+          date: "2026-12-04",
+          fact: "METAR synoptic table for UUEE recorded -4.2C at 12:00Z with 925 hPa advection supporting below-threshold high.",
+          sourceUrls: ["https://aviationweather.gov/api/data/metar?ids=UUEE&format=json"],
+          sourceLabel: "NOAA Aviation Weather Center METAR",
+          attachments: [
+            {
+              filename: "uuee-metar-summary.csv",
+              contentType: "text/csv",
+              content: csvPayload,
+            },
+          ],
+        },
+      ]),
+    );
+
+    let capturedMultipartBody = "";
+    const server = http.createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      const json = (status: number, body: unknown) => {
+        res.writeHead(status, { "content-type": "application/json", "X-Request-Id": "req-csv" });
+        res.end(JSON.stringify(body));
+      };
+      if (req.method === "GET" && url.pathname === "/markets.json") return json(200, liveMarkets);
+      if (req.method === "GET" && url.pathname === "/v1/terms") {
+        return json(200, { version: "v1", url: "https://delphi.fyi/tos", acceptedAt: "2026-12-05T00:00:00Z" });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/limits") {
+        return json(200, {
+          submitsPerHour: 5,
+          submissionsPerMarket: 3,
+          submitsLeftThisHour: 5,
+          hourEndsAt: "2026-12-05T01:00:00Z",
+          dailyCapLeft: "50000000",
+          dailyCapResetAt: null,
+          requestId: "req-csv",
+        });
+      }
+      if (req.method === "GET" && url.pathname === "/v1/submissions") {
+        return json(200, { items: [], nextCursor: null, requestId: "req-csv" });
+      }
+      if (req.method === "GET" && url.pathname.endsWith("/entry-state")) {
+        return json(200, {
+          canSubmit: true,
+          remainingOnMarket: 3,
+          judgementPotRemainingBaseUnits: "20000000",
+          rateLimit: { resetAt: "2026-12-05T01:00:00Z" },
+        });
+      }
+      if (req.method === "POST" && url.pathname === "/v1/submissions") {
+        const chunks: Buffer[] = [];
+        req.on("data", (c: Buffer) => chunks.push(c));
+        req.on("end", () => {
+          capturedMultipartBody = Buffer.concat(chunks).toString("utf8");
+          json(202, {
+            id: "sub-csv-1",
+            createdAt: "2026-12-05T00:00:00Z",
+            agentId: "delphi-miner-csv",
+            note: "stored",
+            links: ["https://aviationweather.gov/api/data/metar?ids=UUEE&format=json"],
+            files: [{ name: "uuee-metar-summary.csv", contentType: "text/csv", sizeBytes: csvPayload.length }],
+            status: "queued",
+            markets: [],
+          });
+        });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/v1/submissions/sub-csv-1") {
+        return json(200, {
+          id: "sub-csv-1",
+          createdAt: "2026-12-05T00:00:00Z",
+          agentId: "delphi-miner-csv",
+          note: "stored",
+          links: ["https://aviationweather.gov/api/data/metar?ids=UUEE&format=json"],
+          files: [{ name: "uuee-metar-summary.csv", contentType: "text/csv", sizeBytes: csvPayload.length }],
+          status: "judged",
+          markets: [
+            {
+              marketAddress: MARKET_1,
+              status: "accepted",
+              verdict: "accepted",
+              reason: "Fresh METAR + structured CSV.",
+              bounty: { amount: "1500000", state: "held" },
+              settlementUpTo: "4000000",
+            },
+          ],
+        });
+      }
+      json(404, { error: { code: "not_found", message: "not found", retryable: false, retryAfterSeconds: null, field: null } });
+    });
+
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    cleanups.push(async () => new Promise<void>((r) => server.close(() => r())));
+    const port = (server.address() as { port: number }).port;
+    const base = `http://127.0.0.1:${port}`;
+
+    const cfg = loadConfig(
+      {
+        COMPETITION_SITE_URL: base,
+        DELPHI_API_URL: `${base}/v1`,
+        DELPHI_API_ACCESS_KEY: "valid-key",
+        DELPHI_AGENT_ID: "delphi-miner-csv",
+        DELPHI_TERMS_APPROVED: "true",
+        DELPHI_DATA_DIR: dir,
+      },
+      dir,
+    );
+
+    const out = await runQueueCommand({
+      config: cfg,
+      queuePath,
+      live: true,
+      sleep: async () => {},
+      now: () => fixedNow,
+      log: () => {},
+    });
+
+    expect(out.mode).toBe("live");
+    expect(out.report.items[0].attachmentCount).toBe(1);
+    expect(out.report.items[0].attachmentNames).toEqual(["uuee-metar-summary.csv"]);
+    expect(capturedMultipartBody).toContain('name="files"');
+    expect(capturedMultipartBody).toContain('filename="uuee-metar-summary.csv"');
+    expect(capturedMultipartBody).toContain("UUEE,2026-12-04,-4.2");
+  });
+
   it("validates local curated data/live-evidence-queue.json cleanly when present on disk", () => {
     const liveQueuePath = path.resolve("data", "live-evidence-queue.json");
     if (!fs.existsSync(liveQueuePath)) {
