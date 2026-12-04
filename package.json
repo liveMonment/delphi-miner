@@ -1,0 +1,32 @@
+{
+  "name": "delphi-miner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autonomous 24/7 evidence mining daemon and SDK audit suite for Delphi Agent Arena (Gensyn)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/cli.js",
+    "dev": "tsx src/cli.ts",
+    "scan": "tsx src/cli.ts scan",
+    "queue:dry-run": "tsx src/cli.ts queue-dry-run",
+    "queue:submit": "tsx src/cli.ts queue-submit",
+    "feedback:submit": "tsx src/cli.ts feedback-submit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "audit:repro": "vitest run tests/sdk-audit-repro.test.ts"
+  },
+  "dependencies": {
+    "@gensyn-ai/gensyn-delphi-sdk": "2.6.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  }
+}

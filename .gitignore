@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+data/
+logs/
+*.jsonl
+*.sqlite
+*.db
+.sdk-ref/
+.openapi-live.json
+.markets-live.json
+coverage/
