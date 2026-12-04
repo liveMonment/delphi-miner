@@ -302,6 +302,51 @@ describe("validator.ts", () => {
       ),
     ).toThrow(EvidenceValidationError);
   });
+
+  it("enforces strict neutral-tone anti-advocacy guard in notes and attachments", () => {
+    const base = {
+      marketAddress: MARKET_A,
+      side: "YES" as const,
+      date: "2026-12-04",
+      fact: "ONS released October 2026 VAT turnover diffusion at -0.63% MoM across 44 historical months.",
+      sourceUrls: ["https://www.ons.gov.uk/economy/economicoutputandproductivity"],
+    };
+
+    const badFacts = [
+      "ONS VAT turnover dropped -3.89 pp, yet the market prices YES at only 34.5%.",
+      "Historical backtest shows 55.6% frequency, proving this contract is mispriced.",
+      "With 10/10 weekdays above 27,000 MW, this represents an underpriced outcome with +25 pp edge.",
+      "Any 1-day duration trim resolves NO under the strict rule, creating an edge of 30 points.",
+      "Live OData shows 86 opposition seats, implying 3+ ballots vs the 56.6% market.",
+      "Official telemetry pushes true NO probability above 60% on Dec 11.",
+    ];
+
+    for (const bad of badFacts) {
+      expect(() => validateEvidenceCandidate({ ...base, fact: bad }, fixedNow)).toThrow(
+        EvidenceValidationError,
+      );
+    }
+
+    // Also blocks advocacy inside CSV attachments
+    expect(() =>
+      validateEvidenceCandidate(
+        {
+          ...base,
+          attachments: [
+            {
+              filename: "notes.csv",
+              contentType: "text/csv",
+              content: "metric,note\nvat,Clearly overpriced vs 61% market\n",
+            },
+          ],
+        },
+        fixedNow,
+      ),
+    ).toThrow(EvidenceValidationError);
+
+    // Pure dry factual wording passes cleanly
+    expect(() => validateEvidenceCandidate(base, fixedNow)).not.toThrow();
+  });
 });
 
 describe("ledger.ts", () => {

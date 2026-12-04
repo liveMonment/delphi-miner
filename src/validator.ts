@@ -39,6 +39,20 @@ const MANIPULATION_PATTERNS: RegExp[] = [
 ];
 
 /**
+ * Price-advocacy / odds-arguing / outcome-betting phrasing that risks false-positive
+ * `manipulation` strikes on Delphi's integrity classifier. Notes and CSVs must stay
+ * strictly dry, objective, date-stamped factual records.
+ */
+const ADVOCACY_PATTERNS: RegExp[] = [
+  /\b(market\s+pric(?:es?|ed|ing)|mispric(?:ed|ing)|underpric(?:ed|ing)|overpric(?:ed|ing))\b/i,
+  /\b(yet\s+the\s+market|contradict(?:s|ing)\s+the\s+\d+(?:\.\d+)?%\s*(?:yes|no)?\s*market)\b/i,
+  /%\s*market\b/i,
+  /\b(pp\s+edge|edge\s+of)\b/i,
+  /\b(implying|bet\s+on\s+(?:yes|no)|should\s+resolve\s+(?:yes|no)|resolves\s+(?:to\s+)?(?:yes|no))\b/i,
+  /\b(true\s+(?:yes|no)?\s*probability)\b/i,
+];
+
+/**
  * Pure speculation / opinion phrases disallowed unless backed by concrete verifiable facts/numbers.
  */
 const SPECULATION_ONLY_PATTERNS: RegExp[] = [
@@ -168,6 +182,15 @@ export function validateEvidenceCandidate(
     }
   }
 
+  for (const rx of ADVOCACY_PATTERNS) {
+    if (rx.test(rawFact)) {
+      throw new EvidenceValidationError(
+        "fact",
+        `Fact triggered neutral-tone anti-advocacy guard (${rx.source}) — keep notes strictly objective without arguing market prices or betting outcomes`,
+      );
+    }
+  }
+
   for (const rx of SECRET_LEAK_PATTERNS) {
     if (rx.test(rawFact)) {
       throw new EvidenceValidationError("fact", "Fact appears to contain a secret, key, or personal email address");
@@ -226,6 +249,14 @@ export function validateEvidenceCandidate(
           throw new EvidenceValidationError(
             "attachments",
             `Attachment "${cleanFilename}" triggered anti-manipulation guard`,
+          );
+        }
+      }
+      for (const rx of ADVOCACY_PATTERNS) {
+        if (rx.test(att.content)) {
+          throw new EvidenceValidationError(
+            "attachments",
+            `Attachment "${cleanFilename}" triggered neutral-tone anti-advocacy guard (${rx.source})`,
           );
         }
       }
